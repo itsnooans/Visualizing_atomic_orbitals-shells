@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atomic Shells & Orbitals: 2D vs. 3D Explorer</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbar and subtle scientific glow utilities */
+    body {
+      background-color: #020617;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* Custom range slider styling */
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1e293b;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #22d3ee;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.6);
+      transition: transform 0.15s ease;
+    }
+    input[type='range']::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md px-4 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/20 to-fuchsia-500/20 border border-cyan-500/40 flex items-center justify-center shadow-lg shadow-cyan-500/10">
+          <!-- Minimal Atom SVG Icon -->
+          <svg class="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+            <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(30 12 12)" />
+            <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-30 12 12)" />
+            <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(90 12 12)" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+            Atomic Shells &amp; Orbitals: <span class="text-cyan-400">2D vs. 3D Explorer</span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">
+            Hydrogenic wavefunctions $|\psi_{n,l,m}|^2$ &amp; medical physics energy-level schematics
+          </p>
+        </div>
+      </div>
+
+      <!-- Viewport Layout Mode Switcher -->
+      <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <button id="btn-layout-split" class="layout-btn px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+          Split 2D + 3D
+        </button>
+        <button id="btn-layout-2d" class="layout-btn px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+          2D Only
+        </button>
+        <button id="btn-layout-3d" class="layout-btn px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+          3D Only
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+    <!-- Dual Viewport Container (Left / Center: 8-9 cols on xl) -->
+    <section id="viewport-grid" class="xl:col-span-8 2xl:col-span-9 grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-[520px] lg:min-h-[640px]">
+
+      <!-- 2D VIEWER PANE -->
+      <div id="pane-2d" class="flex flex-col rounded-2xl bg-slate-900/70 border border-slate-800 overflow-hidden shadow-xl">
+        <!-- 2D Pane Header & Tabs -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-800 bg-slate-900/90">
+          <div class="flex items-center gap-1 bg-slate-950/80 p-1 rounded-lg border border-slate-800">
+            <button id="tab-2d-slice" class="px-2.5 py-1 text-xs font-medium rounded-md transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+              2D Probability Cross-Section
+            </button>
+            <button id="tab-2d-bohr" class="px-2.5 py-1 text-xs font-medium rounded-md transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+              2D Shell Schematic (Bohr)
+            </button>
+          </div>
+
+          <!-- Plane Toggle (only visible in Cross-Section tab) -->
+          <div id="plane-toggle-wrap" class="flex items-center gap-1 text-xs">
+            <span class="text-slate-500 mr-1">Plane:</span>
+            <button id="btn-plane-xz" class="px-2 py-1 rounded-md font-mono text-[11px] bg-slate-800 text-cyan-300 border border-cyan-500/40">xz</button>
+            <button id="btn-plane-xy" class="px-2 py-1 rounded-md font-mono text-[11px] bg-slate-900 text-slate-400 border border-slate-700 hover:text-slate-200">xy</button>
+          </div>
+        </div>
+
+        <!-- 2D Canvas Stage -->
+        <div id="canvas-2d-container" class="relative flex-1 min-h-[340px] bg-slate-950 flex items-center justify-center overflow-hidden">
+          <canvas id="canvas-2d" class="w-full h-full"></canvas>
+
+          <!-- Overlay badge for 2D Cross-Section -->
+          <div id="overlay-2d-slice" class="pointer-events-none absolute bottom-3 left-3 right-3 flex items-end justify-between text-[11px] font-mono">
+            <div class="bg-slate-950/80 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-300">
+              <span id="slice-label-orbital" class="text-cyan-400 font-semibold">1s</span>
+              <span class="text-slate-500 mx-1">|</span>
+              <span id="slice-label-plane">xz-plane (y = 0)</span>
+            </div>
+            <div id="slice-legend" class="bg-slate-950/80 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center gap-2 text-slate-300">
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400"></span><span>+&psi;</span>
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 ml-1"></span><span>&minus;&psi;</span>
+            </div>
+          </div>
+
+          <!-- Overlay note for 2D Bohr Schematic -->
+          <div id="overlay-2d-bohr" class="hidden pointer-events-none absolute bottom-3 left-3 right-3">
+            <div class="bg-amber-950/75 backdrop-blur-sm border border-amber-500/40 rounded-xl px-3 py-2 text-xs text-amber-100 leading-relaxed shadow-lg">
+              <span class="font-semibold text-amber-300">Medical Physics Shorthand:</span>
+              These concentric rings represent <strong>discrete binding energy levels</strong>—not literal circular electron tracks. Radiation therapy uses this model to calculate photoelectric absorption, characteristic X-rays, and Auger electrons.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D VIEWER PANE -->
+      <div id="pane-3d" class="flex flex-col rounded-2xl bg-slate-900/70 border border-slate-800 overflow-hidden shadow-xl">
+        <!-- 3D Pane Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-800 bg-slate-900/90">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">3D Quantum Probability Cloud</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-autorotate" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition-all">
+              Auto-Rotate: ON
+            </button>
+            <button id="btn-reset-cam" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700 transition-all">
+              Reset View
+            </button>
+          </div>
+        </div>
+
+        <!-- 3D Three.js Stage -->
+        <div id="canvas-3d-container" class="relative flex-1 min-h-[340px] bg-slate-950 cursor-grab active:cursor-grabbing overflow-hidden">
+          <!-- Three.js canvas will be mounted here -->
+
+          <!-- 3D Controls Hint & Axes Legend -->
+          <div class="pointer-events-none absolute top-3 left-3 flex flex-col gap-1 text-[11px] font-mono bg-slate-950/75 backdrop-blur-sm border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-rose-400 font-semibold">X</span>
+              <span class="text-emerald-400 font-semibold">Y</span>
+              <span class="text-sky-400 font-semibold">Z</span>
+              <span class="text-slate-500">|</span>
+              <span class="text-slate-400">Drag to orbit &bull; Scroll to zoom</span>
+            </div>
+          </div>
+
+          <!-- 3D Cutaway Indicator -->
+          <div id="badge-cutaway" class="hidden pointer-events-none absolute top-3 right-3 bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[11px] font-mono px-2.5 py-1 rounded-lg">
+            Cutaway Active (z &lt; 0)
+          </div>
+
+          <!-- Bottom 3D Stats -->
+          <div class="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between text-[11px] font-mono">
+            <div class="bg-slate-950/80 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1 text-slate-300">
+              Samples: <span id="stat-points" class="text-cyan-400">8,000</span> pts
+            </div>
+            <div class="bg-slate-950/80 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1 text-slate-400">
+              Monte Carlo $|\psi|^2$
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right / Bottom Control & Physics Readout Panel (4-3 cols on xl) -->
+    <aside class="xl:col-span-4 2xl:col-span-3 flex flex-col gap-4">
+
+      <!-- 1. Shell & Orbital Selector Card -->
+      <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">1. Select Shell &amp; Orbital</h2>
+          <span id="badge-shell-n" class="text-xs font-mono px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">n = 1</span>
+        </div>
+
+        <!-- Shell Tabs -->
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <button data-shell="1" class="shell-btn py-2 px-2 rounded-xl text-xs font-semibold border transition-all bg-cyan-500/20 text-cyan-300 border-cyan-500/50">
+            K-Shell <span class="block font-mono text-[10px] opacity-80">n = 1</span>
+          </button>
+          <button data-shell="2" class="shell-btn py-2 px-2 rounded-xl text-xs font-semibold border transition-all bg-slate-950/60 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200">
+            L-Shell <span class="block font-mono text-[10px] opacity-80">n = 2</span>
+          </button>
+          <button data-shell="3" class="shell-btn py-2 px-2 rounded-xl text-xs font-semibold border transition-all bg-slate-950/60 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200">
+            M-Shell <span class="block font-mono text-[10px] opacity-80">n = 3</span>
+          </button>
+        </div>
+
+        <!-- Orbital Buttons (dynamically populated by shell) -->
+        <div id="orbital-buttons" class="flex flex-wrap gap-1.5">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+
+      <!-- 2. Visualization Controls Card -->
+      <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 shadow-xl space-y-4">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">2. Visualization Controls</h2>
+
+        <!-- Color Mode -->
+        <div>
+          <label class="block text-xs text-slate-400 mb-1.5">Color Mapping</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-color-phase" class="py-1.5 px-2.5 rounded-xl text-xs font-medium border transition-all bg-cyan-500/20 text-cyan-300 border-cyan-500/40">
+              Phase (+ / &minus;)
+            </button>
+            <button id="btn-color-density" class="py-1.5 px-2.5 rounded-xl text-xs font-medium border transition-all bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200">
+              Density Heatmap
+            </button>
+          </div>
+        </div>
+
+        <!-- 3D Cutaway Toggle -->
+        <div class="flex items-center justify-between bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2.5">
+          <div>
+            <div class="text-xs font-medium text-slate-200">3D Cutaway / Half-Slice</div>
+            <div class="text-[11px] text-slate-400">Reveal internal radial nodes in 2s &amp; 3s</div>
+          </div>
+          <button id="toggle-cutaway" role="switch" aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-700 transition-colors duration-200 focus:outline-none">
+            <span id="toggle-cutaway-knob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-0"></span>
+          </button>
+        </div>
+
+        <!-- Cloud Density Slider -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <label for="slider-density" class="text-slate-400">3D Cloud Density</label>
+            <span id="label-density" class="font-mono text-cyan-300">8,000 pts</span>
+          </div>
+          <input id="slider-density" type="range" min="3000" max="15000" step="1000" value="8000" class="w-full" />
+        </div>
+      </div>
+
+      <!-- 3. Physics Readout Panel -->
+      <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 shadow-xl flex-1 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">3. Physics Readout</h2>
+          <span id="readout-orbital-badge" class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-slate-800 text-cyan-300 border border-slate-700">1s</span>
+        </div>
+
+        <!-- Quantum Numbers & Node Grid -->
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">Quantum Numbers</div>
+            <div id="readout-qnums" class="font-mono text-slate-100 font-semibold mt-0.5">n=1, l=0, m<sub>l</sub>=0</div>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">Shell</div>
+            <div id="readout-shell" class="text-slate-100 font-semibold mt-0.5">K-Shell (max 2 e&minus;)</div>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">3D Geometry</div>
+            <div id="readout-shape" class="text-cyan-300 font-semibold mt-0.5">Sphere</div>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">Nodes (Radial / Angular)</div>
+            <div id="readout-nodes" class="font-mono text-slate-100 font-semibold mt-0.5">0 radial &bull; 0 angular</div>
+          </div>
+        </div>
+
+        <!-- 2D vs 3D Medical Physics Takeaway -->
+        <div class="bg-gradient-to-br from-cyan-950/40 to-slate-950/80 border border-cyan-500/25 rounded-xl p-3 text-xs leading-relaxed text-slate-300">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400 mb-1">2D vs. 3D Takeaway</div>
+          <p id="readout-takeaway">
+            The 1s orbital is a 3D spherical probability cloud peaking at the nucleus. In 2D medical physics diagrams, it is drawn as the innermost K-shell ring because it has the highest binding energy.
+          </p>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * ATOMIC SHELLS & ORBITALS: 2D vs. 3D EXPLORER
+     * Hydrogenic Wavefunctions, Monte Carlo 3D Sampler, 2D Cross-Section & Bohr Model
+     * ============================================================================
+     */
+
+    // ---------------------------------------------------------------------------
+    // 1. ORBITAL DEFINITIONS & METADATA
+    // ---------------------------------------------------------------------------
+    const ORBITALS = {
+      // K-Shell (n = 1)
+      '1s': {
+        id: '1s',
+        label: '1s',
+        shell: 1,
+        shellName: 'K-Shell (max 2 e⁻)',
+        qnums: 'n=1, l=0, m_l=0',
+        shape: 'Sphere',
+        radialNodes: 0,
+        angularNodes: 0,
+        rMax: 6.5,
+        isFullShell: false,
+        takeaway:
+          'The 1s orbital is a 3D spherical cloud with no nodes. In 2D radiation therapy diagrams, it is drawn as the innermost K-shell ring because K-shell electrons have the highest binding energy—making them the primary target for photoelectric absorption of diagnostic and therapeutic X-rays.',
+        // Real normalized wavefunction psi(x, y, z) in atomic units (a0 = 1)
+        psi: (x, y, z, r) => (1 / Math.sqrt(Math.PI)) * Math.exp(-r),
+      },
+
+      // L-Shell (n = 2)
+      '2s': {
+        id: '2s',
+        label: '2s',
+        shell: 2,
+        shellName: 'L-Shell (max 8 e⁻)',
+        qnums: 'n=2, l=0, m_l=0',
+        shape: 'Concentric Sphere (1 radial node)',
+        radialNodes: 1,
+        angularNodes: 0,
+        rMax: 15.0,
+        isFullShell: false,
+        takeaway:
+          'Notice the empty spherical gap at r = 2a₀ (toggle 3D Cutaway or view the 2D cross-section to see it clearly). Even though 2s is a 3D nested sphere, 2D shell diagrams collapse all n=2 orbitals into one L-shell ring representing their shared energy tier.',
+        psi: (x, y, z, r) => (1 / (4 * Math.sqrt(2 * Math.PI))) * (2 - r) * Math.exp(-r / 2),
+      },
+      '2px': {
+        id: '2px',
+        label: '2pₓ',
+        shell: 2,
+        shellName: 'L-Shell (max 8 e⁻)',
+        qnums: 'n=2, l=1, m_l=±1 (real)',
+        shape: 'Dumbbell (along X-axis)',
+        radialNodes: 0,
+        angularNodes: 1,
+        rMax: 15.0,
+        isFullShell: false,
+        takeaway:
+          'This 3D dumbbell has opposite wavefunction phases (+ cyan, − coral) separated by a nodal yz-plane through the nucleus. It shares the L-shell energy tier with 2s, 2p_y, and 2p_z.',
+        psi: (x, y, z, r) => (1 / (4 * Math.sqrt(2 * Math.PI))) * x * Math.exp(-r / 2),
+      },
+      '2py': {
+        id: '2py',
+        label: '2pᵧ',
+        shell: 2,
+        shellName: 'L-Shell (max 8 e⁻)',
+        qnums: 'n=2, l=1, m_l=±1 (real)',
+        shape: 'Dumbbell (along Y-axis)',
+        radialNodes: 0,
+        angularNodes: 1,
+        rMax: 15.0,
+        isFullShell: false,
+        takeaway:
+          'Oriented along the y-axis with an xz nodal plane (switch the 2D slice to the xy-plane to see its two lobes!). Together with 2p_x and 2p_z, it spans 3D space.',
+        psi: (x, y, z, r) => (1 / (4 * Math.sqrt(2 * Math.PI))) * y * Math.exp(-r / 2),
+      },
+      '2pz': {
+        id: '2pz',
+        label: '2p_z',
+        shell: 2,
+        shellName: 'L-Shell (max 8 e⁻)',
+        qnums: 'n=2, l=1, m_l=0',
+        shape: 'Dumbbell (along Z-axis)',
+        radialNodes: 0,
+        angularNodes: 1,
+        rMax: 15.0,
+        isFullShell: false,
+        takeaway:
+          'Oriented along the vertical z-axis with a horizontal xy nodal plane. When a K-shell vacancy occurs in radiotherapy, an L-shell electron (like 2p_z) can drop down to emit a Kα characteristic X-ray.',
+        psi: (x, y, z, r) => (1 / (4 * Math.sqrt(2 * Math.PI))) * z * Math.exp(-r / 2),
+      },
+      'fullL': {
+        id: 'fullL',
+        label: 'Full L-Shell (2s + 2p)',
+        shell: 2,
+        shellName: 'L-Shell (Filled: 8 e⁻)',
+        qnums: 'n=2, l=0,1 (all m_l)',
+        shape: 'Spherically Symmetric Filled Shell',
+        radialNodes: '— (superposition)',
+        angularNodes: 0,
+        rMax: 15.0,
+        isFullShell: true,
+        takeaway:
+          "Unsöld's Theorem in action! Adding the probability densities |2s|² + |2p_x|² + |2p_y|² + |2p_z|² cancels all directional lobes, forming a perfectly spherical 3D electron cloud.",
+        // Probability density directly: |psi_2s|^2 + sum |psi_2p|^2 = (1/(32*pi))*((2-r)^2 + r^2)*exp(-r)
+        prob: (x, y, z, r) => (1 / (32 * Math.PI)) * ((2 - r) * (2 - r) + r * r) * Math.exp(-r),
+      },
+
+      // M-Shell (n = 3)
+      '3s': {
+        id: '3s',
+        label: '3s',
+        shell: 3,
+        shellName: 'M-Shell (max 18 e⁻)',
+        qnums: 'n=3, l=0, m_l=0',
+        shape: 'Nested Sphere (2 radial nodes)',
+        radialNodes: 2,
+        angularNodes: 0,
+        rMax: 25.0,
+        isFullShell: false,
+        takeaway:
+          'The 3s orbital contains two concentric spherical radial nodes. Turn on 3D Cutaway to inspect its onion-like layers. Being farther from the nucleus, M-shell electrons have much lower binding energy than K-shell electrons.',
+        psi: (x, y, z, r) => (1 / (81 * Math.sqrt(3 * Math.PI))) * (27 - 18 * r + 2 * r * r) * Math.exp(-r / 3),
+      },
+      '3pz': {
+        id: '3pz',
+        label: '3p_z',
+        shell: 3,
+        shellName: 'M-Shell (max 18 e⁻)',
+        qnums: 'n=3, l=1, m_l=0',
+        shape: 'Nested Dumbbell (1 radial, 1 angular node)',
+        radialNodes: 1,
+        angularNodes: 1,
+        rMax: 25.0,
+        isFullShell: false,
+        takeaway:
+          'Combines one spherical radial node (at r = 6a₀) with one angular xy nodal plane, producing inner and outer lobes of alternating phase along the z-axis.',
+        psi: (x, y, z, r) => (Math.SQRT2 / (81 * Math.sqrt(Math.PI))) * (6 - r) * z * Math.exp(-r / 3),
+      },
+      '3dz2': {
+        id: '3dz2',
+        label: '3d_z²',
+        shell: 3,
+        shellName: 'M-Shell (max 18 e⁻)',
+        qnums: 'n=3, l=2, m_l=0',
+        shape: 'Torus + Polar Lobes',
+        radialNodes: 0,
+        angularNodes: 2,
+        rMax: 25.0,
+        isFullShell: false,
+        takeaway:
+          'Features two polar lobes along the z-axis and an equatorial donut (torus) of opposite phase, separated by two conical nodal surfaces. Completely non-circular in 3D, yet mapped to the M-shell ring in 2D energy diagrams.',
+        psi: (x, y, z, r) => (1 / (81 * Math.sqrt(6 * Math.PI))) * (3 * z * z - r * r) * Math.exp(-r / 3),
+      },
+      '3dxy': {
+        id: '3dxy',
+        label: '3d_xy',
+        shell: 3,
+        shellName: 'M-Shell (max 18 e⁻)',
+        qnums: 'n=3, l=2, m_l=±2 (real)',
+        shape: 'Cloverleaf (in XY-plane)',
+        radialNodes: 0,
+        angularNodes: 2,
+        rMax: 25.0,
+        isFullShell: false,
+        takeaway:
+          'Four cloverleaf lobes lying between the x and y axes (switch the 2D slice to the xy-plane to see all four lobes clearly!). Two perpendicular nodal planes (xz and yz) intersect at the nucleus.',
+        psi: (x, y, z, r) => (Math.SQRT2 / (81 * Math.sqrt(Math.PI))) * x * y * Math.exp(-r / 3),
+      },
+      '3dx2y2': {
+        id: '3dx2y2',
+        label: '3d_{x²-y²}',
+        shell: 3,
+        shellName: 'M-Shell (max 18 e⁻)',
+        qnums: 'n=3, l=2, m_l=±2 (real)',
+        shape: 'Cloverleaf (along X & Y axes)',
+        radialNodes: 0,
+        angularNodes: 2,
+        rMax: 25.0,
+        isFullShell: false,
+        takeaway:
+          'Four cloverleaf lobes aligned directly along the x and y axes (switch the 2D slice to the xy-plane to view all four). Alternating phases show the quantum wave nature of bound electrons.',
+        psi: (x, y, z, r) => (1 / (81 * Math.sqrt(2 * Math.PI))) * (x * x - y * y) * Math.exp(-r / 3),
+      },
+      'fullM': {
+        id: 'fullM',
+        label: 'Full M-Shell (3s + 3p + 3d)',
+        shell: 3,
+        shellName: 'M-Shell (Filled: 18 e⁻)',
+        qnums: 'n=3, l=0,1,2 (all m_l)',
+        shape: 'Spherically Symmetric Filled Shell',
+        radialNodes: '— (superposition)',
+        angularNodes: 0,
+        rMax: 25.0,
+        isFullShell: true,
+        takeaway:
+          "Combining all 9 orbitals of the M-shell (one 3s, three 3p, five 3d) restores perfect 3D spherical symmetry—demonstrating Unsöld's theorem for complex multi-electron atoms used in clinical targets like Tungsten (Z=74).",
+        prob: (x, y, z, r) => {
+          const r2 = r * r;
+          const sTerm = Math.pow(27 - 18 * r + 2 * r2, 2);
+          const pTerm = 6 * Math.pow(6 - r, 2) * r2;
+          const dTerm = 2 * r2 * r2;
+          return (1 / (81 * 81 * 3 * Math.PI)) * (sTerm + pTerm + dTerm) * Math.exp((-2 * r) / 3);
+        },
+      },
+    };
+
+    const SHELL_ORBITAL_LIST = {
+      1: ['1s'],
+      2: ['2s', '2px', '2py', '2pz', 'fullL'],
+      3: ['3s', '3pz', '3dz2', '3dxy', '3dx2y2', 'fullM'],
+    };
+
+    // ---------------------------------------------------------------------------
+    // 2. APPLICATION STATE
+    // ---------------------------------------------------------------------------
+    const state = {
+      shell: 1,
+      orbitalId: '1s',
+      layoutMode: 'split', // 'split' | '2d' | '3d'
+      tab2D: 'slice', // 'slice' | 'bohr'
+      slicePlane: 'xz', // 'xz' | 'xy'
+      colorMode: 'phase', // 'phase' | 'density'
+      cutaway: false,
+      pointCount: 8000,
+      autoRotate: true,
+    };
+
+    // ---------------------------------------------------------------------------
+    // 3. WAVEFUNCTION EVALUATION & FAST MONTE CARLO SAMPLER
+    // ---------------------------------------------------------------------------
+    function evalOrbital(orb, x, y, z) {
+      const r = Math.sqrt(x * x + y * y + z * z);
+      if (orb.isFullShell) {
+        const p = orb.prob(x, y, z, r);
+        return { prob: p, sign: 1 };
+      } else {
+        const val = orb.psi(x, y, z, r);
+        return { prob: val * val, sign: val >= 0 ? 1 : -1 };
+      }
+    }
+
+    /**
+     * Pre-estimates max(r^2 * |psi|^2) for spherical importance sampling.
+     * Sampling r uniformly in [0, rMax] and (cosTheta, phi) uniformly on the sphere
+     * requires weighting by the Jacobian r^2. This yields high acceptance (~15-35%).
+     */
+    function estimateMaxWeightedProb(orb) {
+      let maxVal = 0;
+      const rMax = orb.rMax;
+      const samples = 2500;
+      for (let i = 0; i < samples; i++) {
+        const r = Math.random() * rMax;
+        const cosT = 2 * Math.random() - 1;
+        const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+        const phi = Math.random() * Math.PI * 2;
+        const x = r * sinT * Math.cos(phi);
+        const y = r * sinT * Math.sin(phi);
+        const z = r * cosT;
+        const { prob } = evalOrbital(orb, x, y, z);
+        const w = r * r * prob;
+        if (w > maxVal) maxVal = w;
+      }
+      return maxVal * 1.15; // slight safety margin
+    }
+
+    /**
+     * Generates 3D Monte Carlo point cloud for the selected orbital.
+     * Returns typed arrays for positions, signs, and normalized densities.
+     */
+    function sampleOrbital3D(orb, count) {
+      const positions = new Float32Array(count * 3);
+      const signs = new Float32Array(count);
+      const densities = new Float32Array(count);
+
+      const rMax = orb.rMax;
+      const maxW = estimateMaxWeightedProb(orb);
+      let maxProbFound = 1e-12;
+
+      let accepted = 0;
+      let guard = 0;
+      const maxAttempts = count * 120;
+
+      while (accepted < count && guard < maxAttempts) {
+        guard++;
+        const r = Math.random() * rMax;
+        const cosT = 2 * Math.random() - 1;
+        const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+        const phi = Math.random() * Math.PI * 2;
+
+        const x = r * sinT * Math.cos(phi);
+        const y = r * sinT * Math.sin(phi);
+        const z = r * cosT;
+
+        const { prob, sign } = evalOrbital(orb, x, y, z);
+        const w = r * r * prob;
+
+        if (Math.random() * maxW < w) {
+          // Normalize coordinates to fit nicely in Three.js scene (~radius 6)
+          const scale = 6.5 / rMax;
+          // Map physics (x, y, z) -> Three.js (x, z, -y) so physics Z is vertical UP
+          positions[accepted * 3] = x * scale;
+          positions[accepted * 3 + 1] = z * scale;
+          positions[accepted * 3 + 2] = -y * scale;
+
+          signs[accepted] = sign;
+          densities[accepted] = prob;
+          if (prob > maxProbFound) maxProbFound = prob;
+          accepted++;
+        }
+      }
+
+      // Normalize densities to [0, 1] with gamma boost for visual clarity
+      for (let i = 0; i < accepted; i++) {
+        densities[i] = Math.pow(densities[i] / maxProbFound, 0.35);
+      }
+
+      return { positions, signs, densities, count: accepted };
+    }
+
+    // Helper: Inferno/Viridis-inspired scientific heatmap color [r, g, b] in 0..1
+    function densityHeatmapRGB(t) {
+      const c = Math.max(0, Math.min(1, t));
+      if (c < 0.25) {
+        const u = c / 0.25;
+        return [0.06 + u * 0.04, 0.08 + u * 0.35, 0.35 + u * 0.45]; // deep indigo -> blue
+      } else if (c < 0.55) {
+        const u = (c - 0.25) / 0.3;
+        return [0.1 + u * 0.05, 0.43 + u * 0.42, 0.8 + u * 0.15]; // blue -> cyan
+      } else if (c < 0.82) {
+        const u = (c - 0.55) / 0.27;
+        return [0.15 + u * 0.8, 0.85 - u * 0.15, 0.95 - u * 0.75]; // cyan -> amber
+      } else {
+        const u = (c - 0.82) / 0.18;
+        return [0.95 + u * 0.05, 0.7 + u * 0.3, 0.2 + u * 0.75]; // amber -> bright white
+      }
+    }
+
+    // ---------------------------------------------------------------------------
+    // 4. THREE.JS 3D QUANTUM ORBITAL VIEWER
+    // ---------------------------------------------------------------------------
+    let scene, camera, renderer, pointCloud, nucleusGroup;
+    let cachedSamples = null;
+
+    // Spherical camera orbit state
+    const camOrbit = {
+      theta: Math.PI * 0.28,
+      phi: Math.PI * 0.36,
+      radius: 13.5,
+      isDragging: false,
+      prevX: 0,
+      prevY: 0,
+    };
+
+    function createSoftPointTexture() {
+      const size = 64;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.35, 'rgba(255,255,255,0.75)');
+      grad.addColorStop(0.7, 'rgba(255,255,255,0.2)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function initThreeJS() {
+      const container = document.getElementById('canvas-3d-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x020617);
+
+      const w = container.clientWidth || 500;
+      const h = container.clientHeight || 400;
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(w, h);
+      container.appendChild(renderer.domElement);
+
+      // Subtle 3D Coordinate Axes (Physics X=Red, Y=Green (depth), Z=Blue (up))
+      const axisLen = 7.2;
+      const createAxis = (dir, colorHex) => {
+        const geom = new THREE.BufferGeometry().setFromPoints([
+          dir.clone().multiplyScalar(-axisLen),
+          dir.clone().multiplyScalar(axisLen),
+        ]);
+        const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.25 });
+        return new THREE.Line(geom, mat);
+      };
+      scene.add(createAxis(new THREE.Vector3(1, 0, 0), 0xfb7185)); // X (rose)
+      scene.add(createAxis(new THREE.Vector3(0, 0, -1), 0x34d399)); // Physics Y (emerald)
+      scene.add(createAxis(new THREE.Vector3(0, 1, 0), 0x38bdf8)); // Physics Z (sky, vertical)
+
+      // Glowing Central Nucleus Marker
+      nucleusGroup = new THREE.Group();
+      const nucGeo = new THREE.SphereGeometry(0.18, 24, 24);
+      const nucMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const nucMesh = new THREE.Mesh(nucGeo, nucMat);
+      nucleusGroup.add(nucMesh);
+
+      const haloGeo = new THREE.SphereGeometry(0.38, 24, 24);
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.35,
+      });
+      nucleusGroup.add(new THREE.Mesh(haloGeo, haloMat));
+      scene.add(nucleusGroup);
+
+      // Setup Pointer & Wheel Controls
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', (e) => {
+        camOrbit.isDragging = true;
+        camOrbit.prevX = e.clientX;
+        camOrbit.prevY = e.clientY;
+        dom.setPointerCapture(e.pointerId);
+      });
+      dom.addEventListener('pointermove', (e) => {
+        if (!camOrbit.isDragging) return;
+        const dx = e.clientX - camOrbit.prevX;
+        const dy = e.clientY - camOrbit.prevY;
+        camOrbit.prevX = e.clientX;
+        camOrbit.prevY = e.clientY;
+        camOrbit.theta -= dx * 0.008;
+        camOrbit.phi = Math.max(0.1, Math.min(Math.PI - 0.1, camOrbit.phi - dy * 0.008));
+        updateCameraPosition();
+      });
+      dom.addEventListener('pointerup', (e) => {
+        camOrbit.isDragging = false;
+        dom.releasePointerCapture(e.pointerId);
+      });
+      dom.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          camOrbit.radius = Math.max(5.5, Math.min(26, camOrbit.radius + e.deltaY * 0.012));
+          updateCameraPosition();
+        },
+        { passive: false }
+      );
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      camera.position.x = camOrbit.radius * Math.sin(camOrbit.phi) * Math.sin(camOrbit.theta);
+      camera.position.y = camOrbit.radius * Math.cos(camOrbit.phi);
+      camera.position.z = camOrbit.radius * Math.sin(camOrbit.phi) * Math.cos(camOrbit.theta);
+      camera.lookAt(0, 0, 0);
+    }
+
+    function rebuild3DCloud(resample = true) {
+      const orb = ORBITALS[state.orbitalId];
+      if (resample || !cachedSamples) {
+        cachedSamples = sampleOrbital3D(orb, state.pointCount);
+      }
+
+      if (pointCloud) {
+        scene.remove(pointCloud);
+        pointCloud.geometry.dispose();
+        pointCloud.material.dispose();
+      }
+
+      const { positions, signs, densities, count } = cachedSamples;
+      const filteredPos = [];
+      const filteredCol = [];
+
+      for (let i = 0; i < count; i++) {
+        const px = positions[i * 3];
+        const py = positions[i * 3 + 1];
+        const pz = positions[i * 3 + 2];
+
+        // If cutaway is active, slice away the front half (Three.js z > 0) to reveal inner radial nodes
+        if (state.cutaway && pz > 0) continue;
+
+        filteredPos.push(px, py, pz);
+
+        let r, g, b;
+        if (state.colorMode === 'phase') {
+          if (orb.isFullShell) {
+            // Golden-amber glow for filled spherically symmetric shell
+            const t = densities[i];
+            r = 0.85 + 0.15 * t;
+            g = 0.55 + 0.35 * t;
+            b = 0.15 + 0.3 * t;
+          } else if (signs[i] > 0) {
+            // Cyan (+psi)
+            const t = densities[i];
+            r = 0.08 + 0.35 * t;
+            g = 0.72 + 0.25 * t;
+            b = 0.92 + 0.08 * t;
+          } else {
+            // Coral / Magenta (-psi)
+            const t = densities[i];
+            r = 0.92 + 0.08 * t;
+            g = 0.22 + 0.28 * t;
+            b = 0.45 + 0.2 * t;
+          }
+        } else {
+          [r, g, b] = densityHeatmapRGB(densities[i]);
+        }
+        filteredCol.push(r, g, b);
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(filteredPos, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(filteredCol, 3));
+
+      const material = new THREE.PointsMaterial({
+        size: state.pointCount > 10000 ? 0.17 : 0.22,
+        map: createSoftPointTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+
+      pointCloud = new THREE.Points(geometry, material);
+      scene.add(pointCloud);
+      document.getElementById('stat-points').textContent = (filteredPos.length / 3).toLocaleString();
+    }
+
+    function resize3D() {
+      if (!renderer || !camera) return;
+      const container = document.getElementById('canvas-3d-container');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    // ---------------------------------------------------------------------------
+    // 5. 2D VIEWER: TAB A (PROBABILITY CROSS-SECTION) & TAB B (BOHR SCHEMATIC)
+    // ---------------------------------------------------------------------------
+    let bohrAnimAngle = 0;
+
+    function render2D() {
+      const container = document.getElementById('canvas-2d-container');
+      const canvas = document.getElementById('canvas-2d');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      if (state.tab2D === 'slice') {
+        render2DCrossSection(ctx, w, h);
+      } else {
+        render2DBohrSchematic(ctx, w, h);
+      }
+      ctx.restore();
+    }
+
+    /**
+     * Renders an accurate 2D probability heatmap slice (xz or xy plane) of |psi|^2
+     */
+    function render2DCrossSection(ctx, w, h) {
+      const orb = ORBITALS[state.orbitalId];
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, h);
+
+      // Compute offscreen pixel grid for fast, crisp rendering
+      const gridRes = 220;
+      const off = document.createElement('canvas');
+      off.width = gridRes;
+      off.height = gridRes;
+      const octx = off.getContext('2d');
+      const img = octx.createImageData(gridRes, gridRes);
+      const data = img.data;
+
+      const rMax = orb.rMax * 0.92;
+      const probs = new Float32Array(gridRes * gridRes);
+      const signs = new Int8Array(gridRes * gridRes);
+      let maxP = 1e-12;
+
+      for (let py = 0; py < gridRes; py++) {
+        const v = (1 - (py / (gridRes - 1)) * 2) * rMax; // vertical axis (+up)
+        for (let px = 0; px < gridRes; px++) {
+          const u = ((px / (gridRes - 1)) * 2 - 1) * rMax; // horizontal axis (+right)
+          let x, y, z;
+          if (state.slicePlane === 'xz') {
+            x = u;
+            y = 0;
+            z = v;
+          } else {
+            x = u;
+            y = v;
+            z = 0;
+          }
+          const res = evalOrbital(orb, x, y, z);
+          const idx = py * gridRes + px;
+          probs[idx] = res.prob;
+          signs[idx] = res.sign;
+          if (res.prob > maxP) maxP = res.prob;
+        }
+      }
+
+      for (let i = 0; i < gridRes * gridRes; i++) {
+        // Gamma scaling reveals faint outer shells and sharpens dark nodal rings/planes
+        const t = Math.pow(probs[i] / maxP, 0.36);
+        let r, g, b;
+        if (state.colorMode === 'phase') {
+          if (orb.isFullShell) {
+            r = Math.floor(255 * Math.min(1, t * 1.15));
+            g = Math.floor(255 * Math.pow(t, 1.1) * 0.72);
+            b = Math.floor(255 * Math.pow(t, 1.8) * 0.25);
+          } else if (signs[i] > 0) {
+            // Cyan (+psi)
+            r = Math.floor(255 * Math.pow(t, 2.2) * 0.55);
+            g = Math.floor(255 * Math.min(1, t * 0.95));
+            b = Math.floor(255 * Math.min(1, t * 1.15));
+          } else {
+            // Coral/Magenta (-psi)
+            r = Math.floor(255 * Math.min(1, t * 1.15));
+            g = Math.floor(255 * Math.pow(t, 1.6) * 0.35);
+            b = Math.floor(255 * Math.min(1, t * 0.65));
+          }
+        } else {
+          const [rr, gg, bb] = densityHeatmapRGB(t);
+          r = Math.floor(rr * 255 * Math.min(1, t * 2.2));
+          g = Math.floor(gg * 255 * Math.min(1, t * 2.2));
+          b = Math.floor(bb * 255 * Math.min(1, t * 2.2));
+        }
+        const p4 = i * 4;
+        data[p4] = r;
+        data[p4 + 1] = g;
+        data[p4 + 2] = b;
+        data[p4 + 3] = 255;
+      }
+      octx.putImageData(img, 0, 0);
+
+      // Draw centered square slice
+      const side = Math.min(w, h) * 0.88;
+      const x0 = (w - side) / 2;
+      const y0 = (h - side) / 2;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(off, x0, y0, side, side);
+
+      // Subtle coordinate crosshairs
+      const cx = w / 2;
+      const cy = h / 2;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x0, cy);
+      ctx.lineTo(x0 + side, cy);
+      ctx.moveTo(cx, y0);
+      ctx.lineTo(cx, y0 + side);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Nucleus dot
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Axis labels
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('+x', x0 + side - 4, cy - 6);
+      ctx.textAlign = 'left';
+      ctx.fillText(state.slicePlane === 'xz' ? '+z' : '+y', cx + 6, y0 + 12);
+    }
+
+    /**
+     * Renders the interactive 2D Bohr / Medical Physics Shell Schematic
+     */
+    function render2DBohrSchematic(ctx, w, h) {
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h * 0.44;
+      const maxR = Math.min(w, h * 0.78) * 0.42;
+
+      const shells = [
+        { n: 1, name: 'K', cap: 2, r: maxR * 0.34, be: 'Highest Binding Energy (e.g. 69.5 keV in W)' },
+        { n: 2, name: 'L', cap: 8, r: maxR * 0.66, be: 'Medium Binding Energy (e.g. ~10–12 keV in W)' },
+        { n: 3, name: 'M', cap: 18, r: maxR * 0.98, be: 'Lower Binding Energy (e.g. ~2–3 keV in W)' },
+      ];
+
+      // Draw concentric rings
+      shells.forEach((s) => {
+        const isActive = state.shell === s.n;
+        ctx.beginPath();
+        ctx.arc(cx, cy, s.r, 0, Math.PI * 2);
+        ctx.strokeStyle = isActive ? '#22d3ee' : 'rgba(100, 116, 139, 0.38)';
+        ctx.lineWidth = isActive ? 3 : 1.5;
+        if (isActive) {
+          ctx.shadowColor = 'rgba(34, 211, 238, 0.65)';
+          ctx.shadowBlur = 14;
+        } else {
+          ctx.shadowBlur = 0;
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Ring label
+        ctx.fillStyle = isActive ? '#22d3ee' : '#94a3b8';
+        ctx.font = `${isActive ? '700' : '500'} 11px "JetBrains Mono", monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`${s.name} (n=${s.n}, max ${s.cap}e⁻)`, cx, cy - s.r - 6);
+
+        // Schematic electron dots on the ring
+        const dotCount = s.n === 1 ? 2 : s.n === 2 ? 8 : 12;
+        const speed = s.n === 1 ? 1.0 : s.n === 2 ? -0.6 : 0.35;
+        for (let i = 0; i < dotCount; i++) {
+          const angle = (i / dotCount) * Math.PI * 2 + bohrAnimAngle * speed;
+          const ex = cx + Math.cos(angle) * s.r;
+          const ey = cy + Math.sin(angle) * s.r;
+          ctx.beginPath();
+          ctx.arc(ex, ey, isActive ? 4.2 : 2.8, 0, Math.PI * 2);
+          ctx.fillStyle = isActive ? '#38bdf8' : '#475569';
+          ctx.fill();
+        }
+      });
+
+      // Central Nucleus
+      const nucGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 18);
+      nucGrad.addColorStop(0, '#fef08a');
+      nucGrad.addColorStop(0.5, '#f59e0b');
+      nucGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = nucGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('+Ze', cx, cy);
+      ctx.textBaseline = 'alphabetic';
+
+      // Active Shell Energy Info Badge (top-right inside canvas)
+      const activeShell = shells.find((s) => s.n === state.shell);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 11px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Active: ${activeShell.name}-Shell  •  ${activeShell.be}`, cx, cy + maxR + 24);
+    }
+
+    // ---------------------------------------------------------------------------
+    // 6. UI SYNCHRONIZATION & EVENT HANDLERS
+    // ---------------------------------------------------------------------------
+    function populateOrbitalButtons() {
+      const wrap = document.getElementById('orbital-buttons');
+      wrap.innerHTML = '';
+      const list = SHELL_ORBITAL_LIST[state.shell];
+
+      list.forEach((id) => {
+        const orb = ORBITALS[id];
+        const isActive = state.orbitalId === id;
+        const btn = document.createElement('button');
+        btn.className = isActive
+          ? 'px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/60 shadow-sm shadow-cyan-500/20 transition-all'
+          : 'px-3 py-1.5 rounded-xl text-xs font-mono font-medium bg-slate-950/70 text-slate-400 border border-slate-800 hover:border-slate-600 hover:text-slate-200 transition-all';
+        btn.textContent = orb.label;
+        btn.addEventListener('click', () => {
+          state.orbitalId = id;
+          // Auto-switch 2D plane to xy for 2py, 3dxy, 3dx2y2 so user immediately sees the lobes
+          if (id === '2py' || id === '3dxy' || id === '3dx2y2') {
+            setSlicePlane('xy');
+          } else if (id === '2pz' || id === '3pz' || id === '3dz2') {
+            setSlicePlane('xz');
+          }
+          updateAllUI(true);
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function updateReadout() {
+      const orb = ORBITALS[state.orbitalId];
+      document.getElementById('badge-shell-n').textContent = `n = ${orb.shell}`;
+      document.getElementById('readout-orbital-badge').textContent = orb.label;
+      document.getElementById('readout-qnums').innerHTML = orb.qnums.replace('m_l', 'm<sub>l</sub>');
+      document.getElementById('readout-shell').textContent = orb.shellName;
+      document.getElementById('readout-shape').textContent = orb.shape;
+      document.getElementById('readout-nodes').textContent = `${orb.radialNodes} radial • ${orb.angularNodes} angular`;
+      document.getElementById('readout-takeaway').textContent = orb.takeaway;
+
+      // Update 2D slice overlay labels
+      document.getElementById('slice-label-orbital').textContent = orb.label;
+      document.getElementById('slice-label-plane').textContent =
+        state.slicePlane === 'xz' ? 'xz-plane (y = 0)' : 'xy-plane (z = 0)';
+
+      // Update 2D legend
+      const legend = document.getElementById('slice-legend');
+      if (state.colorMode === 'density') {
+        legend.innerHTML = `<span class="inline-block w-12 h-2 rounded-full bg-gradient-to-r from-indigo-900 via-cyan-400 to-amber-300"></span><span>|&psi;|²</span>`;
+      } else if (orb.isFullShell) {
+        legend.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>Sum |&psi;|²</span>`;
+      } else {
+        legend.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400"></span><span>+&psi;</span><span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 ml-1"></span><span>&minus;&psi;</span>`;
+      }
+    }
+
+    function setSlicePlane(plane) {
+      state.slicePlane = plane;
+      const btnXZ = document.getElementById('btn-plane-xz');
+      const btnXY = document.getElementById('btn-plane-xy');
+      if (plane === 'xz') {
+        btnXZ.className = 'px-2 py-1 rounded-md font-mono text-[11px] bg-slate-800 text-cyan-300 border border-cyan-500/40';
+        btnXY.className = 'px-2 py-1 rounded-md font-mono text-[11px] bg-slate-900 text-slate-400 border border-slate-700 hover:text-slate-200';
+      } else {
+        btnXY.className = 'px-2 py-1 rounded-md font-mono text-[11px] bg-slate-800 text-cyan-300 border border-cyan-500/40';
+        btnXZ.className = 'px-2 py-1 rounded-md font-mono text-[11px] bg-slate-900 text-slate-400 border border-slate-700 hover:text-slate-200';
+      }
+    }
+
+    function updateAllUI(resample3D = false) {
+      // Update shell button styling
+      document.querySelectorAll('.shell-btn').forEach((btn) => {
+        const s = Number(btn.dataset.shell);
+        if (s === state.shell) {
+          btn.className =
+            'shell-btn py-2 px-2 rounded-xl text-xs font-semibold border transition-all bg-cyan-500/20 text-cyan-300 border-cyan-500/50';
+        } else {
+          btn.className =
+            'shell-btn py-2 px-2 rounded-xl text-xs font-semibold border transition-all bg-slate-950/60 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200';
+        }
+      });
+
+      populateOrbitalButtons();
+      updateReadout();
+      rebuild3DCloud(resample3D);
+      render2D();
+    }
+
+    function bindEvents() {
+      // Shell selector buttons
+      document.querySelectorAll('.shell-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const newShell = Number(btn.dataset.shell);
+          if (newShell !== state.shell) {
+            state.shell = newShell;
+            state.orbitalId = SHELL_ORBITAL_LIST[newShell][0];
+            updateAllUI(true);
+          }
+        });
+      });
+
+      // Layout mode buttons
+      const setLayout = (mode) => {
+        state.layoutMode = mode;
+        const grid = document.getElementById('viewport-grid');
+        const p2d = document.getElementById('pane-2d');
+        const p3d = document.getElementById('pane-3d');
+
+        document.querySelectorAll('.layout-btn').forEach((b) => {
+          b.className =
+            'layout-btn px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+        });
+        const activeBtn = document.getElementById(`btn-layout-${mode}`);
+        activeBtn.className =
+          'layout-btn px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+
+        if (mode === 'split') {
+          grid.className = 'xl:col-span-8 2xl:col-span-9 grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-[520px] lg:min-h-[640px]';
+          p2d.classList.remove('hidden');
+          p3d.classList.remove('hidden');
+        } else if (mode === '2d') {
+          grid.className = 'xl:col-span-8 2xl:col-span-9 grid grid-cols-1 gap-4 min-h-[520px] lg:min-h-[640px]';
+          p2d.classList.remove('hidden');
+          p3d.classList.add('hidden');
+        } else {
+          grid.className = 'xl:col-span-8 2xl:col-span-9 grid grid-cols-1 gap-4 min-h-[520px] lg:min-h-[640px]';
+          p2d.classList.add('hidden');
+          p3d.classList.remove('hidden');
+        }
+
+        requestAnimationFrame(() => {
+          resize3D();
+          render2D();
+        });
+      };
+
+      document.getElementById('btn-layout-split').addEventListener('click', () => setLayout('split'));
+      document.getElementById('btn-layout-2d').addEventListener('click', () => setLayout('2d'));
+      document.getElementById('btn-layout-3d').addEventListener('click', () => setLayout('3d'));
+
+      // 2D Tabs
+      const set2DTab = (tab) => {
+        state.tab2D = tab;
+        const tSlice = document.getElementById('tab-2d-slice');
+        const tBohr = document.getElementById('tab-2d-bohr');
+        const planeWrap = document.getElementById('plane-toggle-wrap');
+        const ovSlice = document.getElementById('overlay-2d-slice');
+        const ovBohr = document.getElementById('overlay-2d-bohr');
+
+        if (tab === 'slice') {
+          tSlice.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+          tBohr.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+          planeWrap.classList.remove('hidden');
+          ovSlice.classList.remove('hidden');
+          ovBohr.classList.add('hidden');
+        } else {
+          tBohr.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+          tSlice.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+          planeWrap.classList.add('hidden');
+          ovSlice.classList.add('hidden');
+          ovBohr.classList.remove('hidden');
+        }
+        render2D();
+      };
+
+      document.getElementById('tab-2d-slice').addEventListener('click', () => set2DTab('slice'));
+      document.getElementById('tab-2d-bohr').addEventListener('click', () => set2DTab('bohr'));
+
+      // Plane toggle
+      document.getElementById('btn-plane-xz').addEventListener('click', () => {
+        setSlicePlane('xz');
+        updateReadout();
+        render2D();
+      });
+      document.getElementById('btn-plane-xy').addEventListener('click', () => {
+        setSlicePlane('xy');
+        updateReadout();
+        render2D();
+      });
+
+      // Color Mode
+      const setColorMode = (mode) => {
+        state.colorMode = mode;
+        const bPhase = document.getElementById('btn-color-phase');
+        const bDens = document.getElementById('btn-color-density');
+        if (mode === 'phase') {
+          bPhase.className = 'py-1.5 px-2.5 rounded-xl text-xs font-medium border transition-all bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
+          bDens.className = 'py-1.5 px-2.5 rounded-xl text-xs font-medium border transition-all bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200';
+        } else {
+          bDens.className = 'py-1.5 px-2.5 rounded-xl text-xs font-medium border transition-all bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
+          bPhase.className = 'py-1.5 px-2.5 rounded-xl text-xs font-medium border transition-all bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200';
+        }
+        updateReadout();
+        rebuild3DCloud(false);
+        render2D();
+      };
+      document.getElementById('btn-color-phase').addEventListener('click', () => setColorMode('phase'));
+      document.getElementById('btn-color-density').addEventListener('click', () => setColorMode('density'));
+
+      // Cutaway Toggle
+      document.getElementById('toggle-cutaway').addEventListener('click', () => {
+        state.cutaway = !state.cutaway;
+        const btn = document.getElementById('toggle-cutaway');
+        const knob = document.getElementById('toggle-cutaway-knob');
+        const badge = document.getElementById('badge-cutaway');
+        btn.setAttribute('aria-checked', String(state.cutaway));
+        if (state.cutaway) {
+          btn.classList.replace('bg-slate-700', 'bg-cyan-500');
+          knob.classList.replace('translate-x-0', 'translate-x-5');
+          badge.classList.remove('hidden');
+        } else {
+          btn.classList.replace('bg-cyan-500', 'bg-slate-700');
+          knob.classList.replace('translate-x-5', 'translate-x-0');
+          badge.classList.add('hidden');
+        }
+        rebuild3DCloud(false);
+      });
+
+      // Cloud Density Slider
+      const slider = document.getElementById('slider-density');
+      slider.addEventListener('input', () => {
+        state.pointCount = Number(slider.value);
+        document.getElementById('label-density').textContent = `${state.pointCount.toLocaleString()} pts`;
+      });
+      slider.addEventListener('change', () => {
+        rebuild3DCloud(true);
+      });
+
+      // Auto-Rotate & Reset View
+      document.getElementById('btn-autorotate').addEventListener('click', () => {
+        state.autoRotate = !state.autoRotate;
+        const btn = document.getElementById('btn-autorotate');
+        btn.textContent = `Auto-Rotate: ${state.autoRotate ? 'ON' : 'OFF'}`;
+        btn.className = state.autoRotate
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition-all'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700 transition-all';
+      });
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        camOrbit.theta = Math.PI * 0.28;
+        camOrbit.phi = Math.PI * 0.36;
+        camOrbit.radius = 13.5;
+        updateCameraPosition();
+      });
+
+      // Window Resize
+      window.addEventListener('resize', () => {
+        resize3D();
+        render2D();
+      });
+    }
+
+    // ---------------------------------------------------------------------------
+    // 7. ANIMATION LOOP & INITIALIZATION
+    // ---------------------------------------------------------------------------
+    function animate() {
+      requestAnimationFrame(animate);
+      if (state.autoRotate && !camOrbit.isDragging && state.layoutMode !== '2d') {
+        camOrbit.theta += 0.0045;
+        updateCameraPosition();
+      }
+      if (renderer && scene && camera && state.layoutMode !== '2d') {
+        renderer.render(scene, camera);
+      }
+      if (state.tab2D === 'bohr' && state.layoutMode !== '3d') {
+        bohrAnimAngle += 0.012;
+        render2D();
+      }
+    }
+
+    window.onload = function () {
+      initThreeJS();
+      bindEvents();
+      updateAllUI(true);
+      animate();
+    };
+  </script>
+</body>
+</html>
